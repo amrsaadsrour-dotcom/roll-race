@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
   :root{
-    --you:#2fe0b0; --ghost:#b98cff; --ink:#f6f3ea; --muted:#a3a8c0; --gold:#ffc83d;
+    --you:#ff6b45; --ghost:#8f8bff; --ink:#f6f3ea; --muted:#a3a8c0; --gold:#ffc83d;
     --accent:#ffc83d; --bg1:#1d2347; --bg2:#080a14;
     --ui:'Rubik',system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
   }
@@ -93,8 +93,8 @@
   .barrow .pc{ width:42px; text-align:right; font-variant-numeric:tabular-nums; }
   .track{ flex:1; height:9px; background:rgba(0,0,0,.55); border-radius:6px; overflow:hidden; box-shadow:inset 0 1px 2px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.08); }
   .fill{ height:100%; width:0%; border-radius:6px; transition:width .12s linear; }
-  .fill.you{ background:linear-gradient(90deg,#14916f,var(--you)); box-shadow:0 0 8px rgba(47,224,176,.6); }
-  .fill.ghost{ background:linear-gradient(90deg,#6a35c4,var(--ghost)); box-shadow:0 0 8px rgba(185,140,255,.55); }
+  .fill.you{ background:linear-gradient(90deg,#a82f17,var(--you)); box-shadow:0 0 8px rgba(255,107,69,.55); }
+  .fill.ghost{ background:linear-gradient(90deg,#4a45b8,var(--ghost)); box-shadow:0 0 8px rgba(143,139,255,.55); }
 
   .boardzone{ position:relative; display:flex; justify-content:center; align-items:flex-start; flex:1; min-height:0; }
   #board{ display:block; border-radius:16px; box-shadow:0 0 0 2px rgba(255,255,255,.1), 0 12px 32px rgba(0,0,0,.6); }
@@ -864,8 +864,8 @@ let particles=[], flashes=[], pings=[];
 let lastCd='', lastPcYou=-1, lastPcGhost=-1;
 
 const PAINT = {
-  you:  {base:'#2fd9a8', hi:'#b4ffe9', lo:'#12906c', sp:'#8affdf'},
-  ghost:{base:'#a56bff', hi:'#e3cdff', lo:'#6532c0', sp:'#cba6ff'}
+  you:  {base:'#e2512f', hi:'#ffb8a0', lo:'#9c2a14', sp:'#ff9a76'},
+  ghost:{base:'#5f5ae0', hi:'#c2beff', lo:'#34308f', sp:'#aaa5ff'}
 };
 
 // paint (or re-paint) the glowing trail on one road tile. mask: 1=you, 2=ghost, 3=both
@@ -1161,7 +1161,7 @@ function finishRace(){
   const mine = getMine(G);
   if(!mine || time < mine.time) setMine(G, time, rec);
   // celebration
-  const now = performance.now(), cols=['#ffd23f','#2fd9a8','#a56bff','#ff5a5a','#ffffff'];
+  const now = performance.now(), cols=['#ffd23f','#e2512f','#5f5ae0','#f6e2b8','#ffffff'];
   const mx = (G.cols*T+M*2)/2, my = (G.rows*T+M*2)/2;
   if(win) for(let i=0;i<80;i++){
     const a = Math.random()*TAU, sp = 25+Math.random()*70;
@@ -1468,7 +1468,7 @@ function resolvePvp(){
   const mine = pvp.myTime, opp = pvp.oppTime;
   const win = mine!==null && (opp===null || mine<opp || (mine===opp && Net.host));
   if(win){
-    const now = performance.now(), cols=['#ffd23f','#2fd9a8','#a56bff','#ff5a5a','#ffffff'];
+    const now = performance.now(), cols=['#ffd23f','#e2512f','#5f5ae0','#f6e2b8','#ffffff'];
     const mx = (G.cols*T+M*2)/2, my = (G.rows*T+M*2)/2;
     for(let i=0;i<80;i++){
       const a = Math.random()*TAU, sp = 25+Math.random()*70;
