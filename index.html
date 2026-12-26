@@ -85,6 +85,8 @@
   .cityname{ font-size:1rem; font-weight:800; letter-spacing:.1em; color:var(--accent); text-align:center; text-shadow:0 2px 8px rgba(0,0,0,.5); }
   .mapcode{ font-size:.55rem; font-weight:600; letter-spacing:.12em; color:var(--muted); margin-top:3px; text-shadow:none; }
   .hud{ display:flex; align-items:center; gap:14px; margin:10px 2px 8px; }
+  .timerbox{ min-width:96px; }
+  .lefttxt{ font-size:.6rem; font-weight:700; letter-spacing:.12em; color:var(--gold); margin-top:1px; }
   .timer{ font-size:1.6rem; font-weight:800; min-width:96px; text-shadow:0 3px 10px rgba(0,0,0,.55); font-variant-numeric:tabular-nums; letter-spacing:.01em; }
   .bars{ flex:1; display:flex; flex-direction:column; gap:7px; }
   .barrow{ display:flex; align-items:center; gap:8px; font-size:.62rem; font-weight:700; letter-spacing:.08em; }
@@ -160,7 +162,7 @@
     </div>
   </div>
   <div class="hud">
-    <div class="timer" id="timer">0:00.0</div>
+    <div class="timerbox"><div class="timer" id="timer">0:00.0</div><div class="lefttxt" id="leftTxt"></div></div>
     <div class="bars">
       <div class="barrow you"><span class="nm">YOU</span><div class="track"><div class="fill you" id="fillYou"></div></div><span class="pc" id="pcYou">0%</span></div>
       <div class="barrow ghost"><span class="nm" id="ghostLabel">RIVAL</span><div class="track"><div class="fill ghost" id="fillGhost"></div></div><span class="pc" id="pcGhost">0%</span></div>
@@ -861,7 +863,7 @@ let G=null, you=null, ghost=null, ghostRun=null, ghostIdx=0, rec=[], buffered=nu
 let state='menu', raceStart=0, cdStart=0, running=false, padOn=false;
 let K=4, bgCv=null, covCv=null, covCtx=null, mainCtx=null, tileMask=[], lastFrame=0;
 let particles=[], flashes=[], pings=[];
-let lastCd='', lastPcYou=-1, lastPcGhost=-1;
+let lastCd='', lastPcYou=-1, lastPcGhost=-1, lastGainAt=0;
 
 const PAINT = {
   you:  {base:'#e2512f', hi:'#ffb8a0', lo:'#9c2a14', sp:'#ff9a76'},
@@ -884,8 +886,11 @@ function paintTile(tx,ty){
   if(mask===3){
     g.fillStyle=PAINT.ghost.base; g.fillRect(ox,oy,T,T);
     poly(g,[ox-1,oy-1, ox+T+1,oy-1, ox-1,oy+T+1],PAINT.you.base);
-    g.strokeStyle='rgba(255,255,255,.8)'; g.lineWidth=.8; g.lineCap='round';
-    g.beginPath(); g.moveTo(ox+T,oy); g.lineTo(ox,oy+T); g.stroke();
+    // brighten both halves a little, then a bold two-tone divider so a shared tile stands out
+    g.fillStyle='rgba(255,255,255,.14)'; g.fillRect(ox,oy,T,T);
+    g.lineCap='butt';
+    g.strokeStyle='rgba(10,10,30,.75)'; g.lineWidth=2.6; g.beginPath(); g.moveTo(ox+T+1,oy-1); g.lineTo(ox-1,oy+T+1); g.stroke();
+    g.strokeStyle='#ffffff'; g.lineWidth=1.2; g.beginPath(); g.moveTo(ox+T+1,oy-1); g.lineTo(ox-1,oy+T+1); g.stroke();
   } else {
     const col = PAINT[mask===1?'you':'ghost'];
     g.fillStyle=col.base; g.fillRect(ox,oy,T,T);
@@ -902,7 +907,7 @@ function paintTile(tx,ty){
   if(!D) rim(ox+x1,oy+y2-.9,x2-x1,.9,loC);
   if(!Rr) rim(ox+x2-.9,oy+y1,.9,y2-y1,loC);
   g.restore();
-  const d=c.dash[ty][tx];
+  const d=mask===3 ? null : c.dash[ty][tx];
   if(d){
     g.strokeStyle='rgba(255,255,255,.8)'; g.lineWidth=1.15; g.lineCap='round'; g.beginPath();
     if(d==='h'){ g.moveTo(ox+2.5,oy+8); g.lineTo(ox+5.5,oy+8); g.moveTo(ox+10.5,oy+8); g.lineTo(ox+13.5,oy+8); }
@@ -961,7 +966,7 @@ function markTile(car,t,arrive){
   tileMask[t.y][t.x] |= (car.cls==='you' ? 1 : 2);
   paintTile(t.x,t.y);
   if(arrive>0){
-    if(car.cls==='you'){ flashes.push({x:t.x,y:t.y,t0:performance.now()}); spawnSparks(t.x,t.y,PAINT.you.sp,5); }
+    if(car.cls==='you'){ lastGainAt = performance.now(); flashes.push({x:t.x,y:t.y,t0:performance.now()}); spawnSparks(t.x,t.y,PAINT.you.sp,5); }
     else spawnSparks(t.x,t.y,PAINT.ghost.sp,2);
   }
   if(car.covered.size >= G.total && car.finishAt===null) car.finishAt = Math.round(arrive - raceStart);
@@ -989,6 +994,28 @@ function puff(car,now,alpha){
   car.lastPuff = now;
   const p = carRenderPos(car,now), d = DIRS[car.dir];
   particles.push({x:M+p.x*T+8-d[0]*7.6, y:M+p.y*T+8-d[1]*7.6, vx:(Math.random()-0.5)*7-d[0]*6, vy:(Math.random()-0.5)*7-d[1]*6, g:0, t0:now, life:380, s:.8, grow:1.6, c:'#ece6d8', a:alpha});
+}
+
+// ---- missing-streets hint: if you stop finding new streets for a while, the ones you still need pulse gold ----
+function drawMissingHint(g,now){
+  if(state!=='racing') return;
+  const left = G.total - you.covered.size;
+  if(left<=0) return;
+  const wait = left<=6 ? 1400 : 3500;
+  const idle = now - lastGainAt - wait;
+  if(idle<=0) return;
+  const fade = Math.min(1, idle/450);
+  const pulse = .5 + .5*Math.sin(now/200);
+  for(let y=0;y<G.rows;y++) for(let x=0;x<G.cols;x++){
+    if(G.grid[y][x]!==0 || you.covered.has(x+','+y)) continue;
+    const ox=M+x*T, oy=M+y*T;
+    g.globalAlpha = fade*(.28+.32*pulse);
+    fillRR(g,ox+2.6,oy+2.6,T-5.2,T-5.2,3,'#ffd23f');
+    g.globalAlpha = fade*(.55+.45*pulse);
+    g.strokeStyle='#fff6c8'; g.lineWidth=1.1; rr(g,ox+2.6,oy+2.6,T-5.2,T-5.2,3); g.stroke();
+    g.fillStyle='#ffffff'; g.beginPath(); g.arc(ox+8,oy+8,1.1+pulse*.7,0,TAU); g.fill();
+  }
+  g.globalAlpha = 1;
 }
 
 // ---- drawing each frame ----
@@ -1022,6 +1049,7 @@ function render(now){
   flashes = flashes.filter(f=>now-f.t0<240);
   for(const f of flashes){ g.globalAlpha = 0.6*(1-(now-f.t0)/240); fillRR(g,M+f.x*T+2,M+f.y*T+2,T-4,T-4,2.5,'#ffffff'); }
   g.globalAlpha = 1;
+  drawMissingHint(g,now);
   drawCar(g,ghost,now,pvp.active?0.93:0.74,dt);
   drawCar(g,you,now,1,dt);
   // particles
@@ -1054,7 +1082,7 @@ function startRace(c){
   applyTheme(c);
   you = makeCar('you'); ghost = makeCar('ghost');
   tileMask = c.grid.map(r=>r.map(()=>0));
-  particles = []; flashes = []; pings = []; lastFrame = 0;
+  particles = []; flashes = []; pings = []; lastFrame = 0; lastGainAt = performance.now() + 2400;
   $('#menu').classList.add('hidden');
   $('#race').classList.remove('hidden');
   $('#result').classList.remove('show');
@@ -1088,6 +1116,7 @@ function setCd(txt,isGo){
 function updateBars(){
   const py = Math.floor(you.covered.size/G.total*100);
   const pg = Math.floor(ghost.covered.size/G.total*100);
+  $('#leftTxt').textContent = (G.total - you.covered.size) + ' LEFT';
   if(py!==lastPcYou){
     lastPcYou = py;
     $('#fillYou').style.width = py+'%'; $('#pcYou').textContent = py+'%';
